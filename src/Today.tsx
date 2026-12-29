@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, Settings as Gear, Sprout, X, Check, NotebookPen, ShieldCheck, CircleDotDashed, type LucideIcon } from 'lucide-react';
-import { patch, type Entry, type Habit, type Hifz, type Log, type Task } from './db';
+import { patch, type Entry, type Habit, type Log, type Task } from './db';
 import { area } from './content';
 import { count, fmtFull, hijri, num, parse, week } from './dates';
 import { takwa, toggleHabit } from './logic';
@@ -13,20 +13,19 @@ import { Scene } from './Scene';
 import { Fold, Tick, spring } from './ui';
 import { TaskRow, sortTasks } from './Tasks';
 import { EntryForm } from './Mine';
-import { hifzName, rateHifz, useQuran } from './Spirit';
+import { useQuran } from './quran';
 
 const LIMIT = 4;
 export default function Today() {
-  const { today, prefs, go, toast } = useApp(), tasks = useAll<Task>('tasks'), logs = useAll<Log>('logs'), entries = useAll<Entry>('entries'), habits = useAll<Habit>('habits'), hifz = useAll<Hifz>('hifz'), q = useQuran(); const [all, setAll] = useState(false), [did, setDid] = useState(false), [write, setWrite] = useState(false);
+  const { today, prefs, go, toast } = useApp(), tasks = useAll<Task>('tasks'), logs = useAll<Log>('logs'), entries = useAll<Entry>('entries'), habits = useAll<Habit>('habits'); const [all, setAll] = useState(false), [did, setDid] = useState(false), [write, setWrite] = useState(false);
   const hr = new Date().getHours(), hi = hr < 4 ? 'طابت ليلتك' : hr < 12 ? 'صباح الخير' : hr < 18 ? 'طاب يومك' : 'مساء الخير', w = week(today, prefs.weekStart);
   const mine = tasks.filter(t => (t.doneAt ? t.doneDay === today : t.date === today || t.focus === today)), focus = mine.find(t => t.focus === today && !t.doneAt), open = mine.filter(t => !t.doneAt && t !== focus).sort(sortTasks), shown = all ? open : open.slice(0, LIMIT - (focus ? 1 : 0)), hidden = open.length - shown.length;
-  const hs = habits.filter(h => !h.archived && h.days.includes(parse(today).getDay())), got = (h: Habit) => logs.some(l => l.refId === h.id && l.day === today), hOpen = hs.filter(h => !got(h)), hDone = hs.filter(got), due = prefs.spirit ? hifz.filter(h => h.due <= today) : [], done = mine.filter(t => t.doneAt), nDone = done.length + hDone.length, nothing = !focus && !open.length && !hOpen.length && !due.length, total = nDone + (focus ? 1 : 0) + open.length + hOpen.length;
+  const hs = habits.filter(h => !h.archived && h.days.includes(parse(today).getDay())), got = (h: Habit) => logs.some(l => l.refId === h.id && l.day === today), hOpen = hs.filter(h => !got(h)), hDone = hs.filter(got), done = mine.filter(t => t.doneAt), nDone = done.length + hDone.length, nothing = !focus && !open.length && !hOpen.length, total = nDone + (focus ? 1 : 0) + open.length + hOpen.length;
   return <><header className="hero"><Scene cover={coverOf(prefs)} /><div className="hero-in"><div className="hero-t"><div><h1>بُنيان</h1><p>{hi}{prefs.name && ` ${prefs.name}`}</p><p>{fmtFull(today)}<br />{hijri(today, prefs.hijri)}</p></div><button className="icon" aria-label="الإعدادات" onClick={() => go('prefs')}><Gear /></button></div>{prefs.spirit && <Verse />}</div></header>
     <main className="home"><Daily write={() => setWrite(true)} />
       <Nudge late={tasks.filter(t => !t.doneAt && t.date && t.date < today)} entries={entries} hour={hr} last={today === w[6]} write={() => setWrite(true)} />
       <h2 className="h-day">يومك<button className="link" onClick={() => go('plan-tasks')}>عرض الكل</button></h2>{total > 0 && <div className="day-bar"><i><i style={{ width: `${(nDone / total) * 100}%` }} /></i><span>{nDone === total ? 'اكتمل يومك' : `أُنجز ${num(nDone)} من ${num(total)}`}</span></div>}{nothing ? <p className="calm"><Sprout />{nDone ? 'أنجزت كل ما في يومك.' : 'يومك فارغ. اضغط + وأضف أول شيء.'}</p> : <ul className="list"><AnimatePresence initial={false} mode="popLayout">{focus && <TaskRow key={focus.id} t={focus} big />}{shown.map(t => <TaskRow key={t.id} t={t} />)}{hidden > 0 && <motion.li layout key="more"><button className="link" onClick={() => setAll(true)}>أظهر {count(hidden, 'مهمة أخرى', 'مهمتين أخريين', 'مهام أخرى', 'مهمة أخرى')}</button></motion.li>}
-        {hOpen.map(x => <motion.li layout key={x.id} transition={spring} exit={{ opacity: 0 }} className="row"><div className="face"><Tick on={false} label={x.title} color={area(x.area).color} onClick={() => toggleHabit(x, today)} /><button className="row-main" onClick={() => go('plan-habits')}><strong>{x.title}</strong><span className="meta">عادة</span></button></div></motion.li>)}
-        {due.slice(0, 3).map(x => <motion.li layout key={x.id} transition={spring} exit={{ opacity: 0 }} className="row"><div className="face"><Tick on={false} label={`راجعت ${hifzName(x, q)}`} color={area('faith').color} onClick={() => void rateHifz(x, true, today, hifzName(x, q)).then(() => toast('سُجلت المراجعة'))} /><button className="row-main" onClick={() => go('spirit-hifz')}><strong>{hifzName(x, q)}</strong><span className="meta">مراجعة حفظ</span></button></div></motion.li>)}</AnimatePresence></ul>}
+        {hOpen.map(x => <motion.li layout key={x.id} transition={spring} exit={{ opacity: 0 }} className="row"><div className="face"><Tick on={false} label={x.title} color={area(x.area).color} onClick={() => toggleHabit(x, today)} /><button className="row-main" onClick={() => go('plan-habits')}><strong>{x.title}</strong><span className="meta">عادة</span></button></div></motion.li>)}</AnimatePresence></ul>}
       {nDone > 0 && <div className="done-b"><button className="more-b" aria-expanded={did} onClick={() => setDid(!did)}>أُنجز اليوم ({num(nDone)})<ChevronLeft style={{ transform: did ? 'rotate(-90deg)' : 'none' }} /></button><Fold open={did}><ul className="list">{done.map(t => <TaskRow key={t.id} t={t} />)}{hDone.map(x => <li key={x.id} className="row done"><div className="face"><Tick on label={x.title} color={area(x.area).color} onClick={() => toggleHabit(x, today)} /><span className="row-main"><strong>{x.title}</strong></span></div></li>)}</ul></Fold></div>}</main>{write && <EntryForm types={[['journal', 'يومية']]} onClose={() => setWrite(false)} />}</>;
 }
 /** تنبيه واحد في كل مرة، هو الأهم الآن، ويُخفى حتى الغد. */

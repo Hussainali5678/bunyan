@@ -57,3 +57,5 @@ input:not([type=checkbox],[type=radio],[type=file]),select,textarea{width:100%;m
 .home .daily{margin:14px 0 0}
 .sheet input.title:focus{box-shadow:none!important;caret-color:var(--acc)}
 .home .verse{text-align:center}
+/* المرابطة: ألوانها تتحول بنعومة، والمتغيرات المسجلة لا تعمل إلا خارج الظل */
+.mur-host{min-height:100dvh}@property --m-p{syntax:'<number>';inherits:true;initial-value:0}
