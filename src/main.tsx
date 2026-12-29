@@ -10,6 +10,7 @@ import { start, useCloud } from './sync';
 import { lock } from './vault';
 import { escapeOnce, inside, useInstall, watchInstall } from './install';
 import { Landing, Mark } from './Landing';
+import { watchUpdate } from './update';
 import { Item, Text, spring } from './ui';
 import Today, { type Tile } from './Today'; import { TaskSheet, Tasks } from './Tasks'; import { Compass, Goals, Habits, Projects } from './Plan'; import { Bag, Duas, Hadiths, HifzPage, Quran, Soul } from './Spirit'; import { Archive, Books, Entries, Review, Tracks } from './Mine'; import Settings from './Settings'; import Stats from './Stats';
 import './style.css';
@@ -53,5 +54,5 @@ function App() {
     <nav className="nav" aria-label="التنقل الرئيسي">{nav.map(B)}</nav>{!['spirit-quran', 'prefs', 'stats'].includes(at) && <motion.button whileTap={{ scale: 0.88 }} className="plus fab" aria-label="مهمة جديدة" onClick={() => setComp(today)}><Plus /></motion.button>}
     {comp !== null && <TaskSheet init={{ date: comp }} onClose={() => setComp(null)} />}<AnimatePresence>{toast && <motion.div key={toast.text} className="toast" role="status" initial={{ y: 40, opacity: 0, scale: 0.95 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 20, opacity: 0 }} transition={spring}><span>{toast.text}</span>{toast.undo && <button onClick={() => { toast.undo!(); setToast(null); }}>تراجع</button>}</motion.div>}</AnimatePresence></div></MotionConfig></AppCtx.Provider>;
 }
-watchInstall(); escapeOnce();
+watchInstall(); escapeOnce(); watchUpdate();
 db.open().then(initStore).then(() => createRoot(document.getElementById('root')!).render(<App />)).catch(() => { document.getElementById('root')!.innerHTML = '<p style="padding:32px;font-size:18px">تعذر فتح التخزين في هذا المتصفح. قد يكون التصفح الخاص مفعّلًا. افتح التطبيق في نافذة عادية.</p>'; });
