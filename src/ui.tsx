@@ -10,10 +10,11 @@ import { unlock } from './vault';
 
 export const spring = { type: 'spring', stiffness: 420, damping: 38, mass: 0.9 } as const;
 const CloseCtx = createContext<() => void>(() => {}); export const useClose = () => useContext(CloseCtx);
+export const SheetTop = createContext<ReactNode>(null);
 /** ورقة تنزلق من الأسفل، وتُسحب للإغلاق. */
 export function Sheet({ title, onClose, children, onSave, saveLabel = 'حفظ', valid = true, head }: { title: string; onClose: () => void; children: ReactNode; onSave?: () => unknown; saveLabel?: string; valid?: boolean; head?: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null), still = useReducedMotion(), y = useMotionValue(still ? 0 : 900), dim = useTransform(y, [0, 500], [1, 0]), drag = useDragControls(); const [err, setErr] = useState(''), [busy, setBusy] = useState(false); const going = useRef(false);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); const a = animate(y, 0, spring); return () => a.stop(); }, [y]);
+  const ref = useRef<HTMLDialogElement>(null), kinds = useContext(SheetTop), still = useReducedMotion(), y = useMotionValue(still ? 0 : 900), dim = useTransform(y, [0, 500], [1, 0]), drag = useDragControls(); const [err, setErr] = useState(''), [busy, setBusy] = useState(false); const going = useRef(false);
+  useEffect(() => { const d = ref.current!; if (!d.open) { d.showModal(); d.querySelector<HTMLElement>('[data-focus]')?.focus(); } const a = animate(y, 0, spring); return () => a.stop(); }, [y]);
   const close = () => { if (going.current) return; going.current = true; if (still) return onClose(); void animate(y, window.innerHeight, { duration: 0.22, ease: [0.4, 0, 1, 1] }).then(onClose); };
   const submit = async () => { if (!valid || busy) return; setBusy(true); try { await onSave?.(); close(); } catch (e) { setErr(e instanceof Error ? e.message : 'تعذر الحفظ. حاول مرة أخرى.'); } finally { setBusy(false); } };
   return <dialog ref={ref} className="layer" aria-label={title} onCancel={e => { e.preventDefault(); close(); }} onClick={e => { if (e.target === ref.current) close(); }}>
@@ -21,7 +22,7 @@ export function Sheet({ title, onClose, children, onSave, saveLabel = 'حفظ', 
     <motion.form className="sheet" style={{ y }} drag="y" dragControls={drag} dragListener={false} dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 1 }} onDragEnd={(_, i) => { if (i.offset.y > 120 || i.velocity.y > 600) close(); }} onSubmit={e => { e.preventDefault(); e.stopPropagation(); void submit(); }}>
       <div className="grab" onPointerDown={e => drag.start(e)}><i /></div>
       <header onPointerDown={e => { if (!(e.target as HTMLElement).closest('button')) drag.start(e); }}><button type="button" className="icon" aria-label="إغلاق" onClick={close}><X /></button><h2>{title}</h2>{head}{onSave && <button className="btn main" disabled={!valid || busy}>{saveLabel}</button>}</header>
-      <CloseCtx.Provider value={close}><div className="sheet-body">{children}<AnimatePresence>{err && <motion.p className="error" role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{err}</motion.p>}</AnimatePresence></div></CloseCtx.Provider>
+      <CloseCtx.Provider value={close}><div className="sheet-body">{kinds}<SheetTop.Provider value={null}>{children}</SheetTop.Provider><AnimatePresence>{err && <motion.p className="error" role="alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{err}</motion.p>}</AnimatePresence></div></CloseCtx.Provider>
     </motion.form></dialog>;
 }
 /** ما لا يحتاجه كل أحد كل مرة. */
@@ -32,9 +33,9 @@ export function More({ label = 'تفاصيل أكثر', children, open: o = fals
 export const Fold = ({ open, children }: { open: boolean; children: ReactNode }) => <AnimatePresence initial={false}>{open && <motion.div className="fold" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.24, ease: [0.3, 0, 0.1, 1] }}><div>{children}</div></motion.div>}</AnimatePresence>;
 export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 export const Text = ({ label, value, set, area: big, rows = 3, ...p }: { label: string; value: string; set: (v: string) => void; area?: boolean; rows?: number; placeholder?: string; type?: string; autoFocus?: boolean; hint?: string }) =>
-  <Field label={label} hint={p.hint}>{big ? <textarea rows={rows} value={value} placeholder={p.placeholder} autoFocus={p.autoFocus} onChange={e => set(e.target.value)} /> : <input type={p.type ?? 'text'} autoFocus={p.autoFocus} value={value} placeholder={p.placeholder} onChange={e => set(e.target.value)} />}</Field>;
+  <Field label={label} hint={p.hint}>{big ? <textarea rows={rows} value={value} placeholder={p.placeholder} autoFocus={p.autoFocus} data-focus={p.autoFocus || undefined} onChange={e => set(e.target.value)} /> : <input type={p.type ?? 'text'} autoFocus={p.autoFocus} data-focus={p.autoFocus || undefined} value={value} placeholder={p.placeholder} onChange={e => set(e.target.value)} />}</Field>;
 /** حقل العنوان الكبير الذي تبدأ به كل ورقة إضافة. */
-export const Title = ({ label, value, set, placeholder, focus }: { label: string; value: string; set: (v: string) => void; placeholder: string; focus?: boolean }) => <input className="title" aria-label={label} placeholder={placeholder} value={value} autoFocus={focus} onChange={e => set(e.target.value)} />;
+export const Title = ({ label, value, set, placeholder, focus }: { label: string; value: string; set: (v: string) => void; placeholder: string; focus?: boolean }) => <input className="title" aria-label={label} placeholder={placeholder} value={value} autoFocus={focus} data-focus={focus || undefined} onChange={e => set(e.target.value)} />;
 export const Num = ({ label, value, set, min = 0, max }: { label: string; value: number; set: (n: number) => void; min?: number; max?: number }) => <Field label={label}><input type="number" inputMode="numeric" min={min} max={max} value={value || ''} onChange={e => set(Math.max(0, Math.floor(+e.target.value || 0)))} /></Field>;
 export function Pick<T extends string>({ label, value, set, options, dots }: { label: string; value: T; set: (v: T) => void; options: [T, string][]; dots?: boolean }) {
   const id = useId();
