@@ -2,10 +2,11 @@ import { createContext, useContext } from 'react';
 import { db, remove, type RecordTable } from './db';
 import { AREAS } from './content';
 import { setKV } from './store';
+import type { Cover } from './Scene';
 export { useAll, useKV, useVaulted, setKV } from './store';
 
-export interface Prefs { name: string; ready: boolean; theme: 'auto' | 'light' | 'dark'; weekStart: number; hijri: number; spirit: boolean; knowledge: boolean; areas: string[]; remind: { bag: string; journal: string; review: string } }
-export const DEFAULTS: Prefs = { name: '', ready: false, theme: 'dark', weekStart: 6, hijri: 0, spirit: true, knowledge: true, areas: AREAS.map(a => a.id), remind: { bag: '07:00', journal: '21:30', review: '' } };
+export interface Prefs { name: string; ready: boolean; theme: 'auto' | 'light' | 'dark'; cover: Cover; weekStart: number; hijri: number; spirit: boolean; knowledge: boolean; areas: string[]; remind: { bag: string; journal: string; review: string } }
+export const DEFAULTS: Prefs = { name: '', ready: false, theme: 'light', cover: 'hills', weekStart: 6, hijri: 0, spirit: true, knowledge: true, areas: AREAS.map(a => a.id), remind: { bag: '07:00', journal: '21:30', review: '' } };
 export const savePrefs = async (p: Partial<Prefs>) => { const old = (await db.settings.get('prefs'))?.value as Prefs | undefined; await setKV('prefs', { ...DEFAULTS, ...old, ...p }); };
 
 export interface Toast { text: string; undo?: () => void }

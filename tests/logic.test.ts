@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
-import { add, db, exportAll, importAll, remove, wipe, type Goal, type Habit, type Task } from '../src/db';
+import { add, db, exportAll, importAll, remove, wipe, type Goal, type Habit, type Log, type Task } from '../src/db';
 import { addMonth, count, left, week } from '../src/dates';
-import { bricks, emptyTask, goalProgress, hifzNext, match, nearestGoal, nextDate, stepsToTasks, toggleHabit, toggleTask } from '../src/logic';
+import { bricks, emptyTask, goalProgress, habitRate, hifzNext, match, nearestGoal, nextDate, stepsToTasks, takwa, toggleHabit, toggleTask } from '../src/logic';
 import quran from '../src/quran.json';
 beforeEach(wipe);
 const T = '2026-12-29';
@@ -62,4 +62,14 @@ test('بطاقة اليوم تختار أقرب هدف جارٍ وتؤخر ال�
   expect(nearestGoal(await db.goals.toArray(), [], T)?.id).toBe(near);
   expect(nearestGoal((await db.goals.toArray()).filter(g => g.id === late), [], T)?.id).toBe(late);
   expect(nearestGoal([], [], T)).toBeUndefined();
+});
+test('نسبة العادات تحسب الأيام المستحقة منذ إنشاء العادة فقط', () => {
+  const h = (o: Partial<Habit> = {}) => ({ id: 'h', title: '', area: 'self', days: [0, 1, 2, 3, 4, 5, 6], archived: false, createdAt: new Date(2026, 11, 26, 9).getTime(), updatedAt: 0, ...o }) as Habit, l = (day: string) => ({ id: day, kind: 'habit', refId: 'h', day, minutes: 0, area: 'self', label: '', createdAt: 0, updatedAt: 0 }) as Log, w = week(T, 6);
+  expect(habitRate([h()], [l('2026-12-26'), l('2026-12-28')], w, T)).toBe(50);
+  expect(habitRate([h({ createdAt: new Date(2026, 11, 29, 9).getTime() })], [l(T)], w, T)).toBe(100);
+  expect(habitRate([h({ archived: true })], [], w, T)).toBeNull();
+});
+test('آية الصفحة الأولى تُقتطع من نص المصحف', () => {
+  const bare = takwa((quran as unknown as [string, number, string[]][])[64][2][1]).replace(/[^\u0621-\u064A\u0671 ]/g, '');
+  expect(bare).toBe('ومن يتق ٱلله يجعل له مخرجا');
 });

@@ -40,6 +40,14 @@ export function goalProgress(g: Goal, tasks: Task[]) {
   const total = g.steps.length + extra.length, done = g.steps.filter(s => s.done).length + extra.filter(t => t.doneAt).length;
   return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
 }
+/** شطر الآية الثانية من الطلاق كما هو في نص المصحف: من «ومن يتق الله» إلى آخرها. */
+export const takwa = (ayah: string) => { const i = ayah.indexOf('وَمَن '); return i < 0 ? '' : ayah.slice(i); };
+/** نسبة ما أُدي من العادات في أيامها، من أول الأسبوع إلى اليوم. ولا تُحسب أيام قبل إنشاء العادة. */
+export function habitRate(habits: Habit[], logs: Log[], days: string[], today: string): number | null {
+  let due = 0, got = 0;
+  for (const h of habits.filter(x => !x.archived)) { const from = dayKey(new Date(h.createdAt)); for (const d of days) { const hit = logs.some(l => l.refId === h.id && l.day === d); if (d > today || !(hit || (d >= from && h.days.includes(parse(d).getDay())))) continue; due++; if (hit) got++; } }
+  return due ? Math.round((got / due) * 100) : null;
+}
 /** أقرب هدف لم يكتمل: ما لم يفت موعده أولًا، ثم ما بلا موعد، ثم المتأخر. */
 export function nearestGoal(goals: Goal[], tasks: Task[], today: string): Goal | undefined {
   const rank = (g: Goal) => (!g.end ? 1 : g.end < today ? 2 : 0);
