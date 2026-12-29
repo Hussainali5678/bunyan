@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import { add, db, exportAll, importAll, remove, wipe, type Goal, type Habit, type Task } from '../src/db';
-import { addMonth, count, week } from '../src/dates';
-import { bricks, emptyTask, goalProgress, hifzNext, match, nextDate, stepsToTasks, toggleHabit, toggleTask } from '../src/logic';
+import { addMonth, count, left, week } from '../src/dates';
+import { bricks, emptyTask, goalProgress, hifzNext, match, nearestGoal, nextDate, stepsToTasks, toggleHabit, toggleTask } from '../src/logic';
 import quran from '../src/quran.json';
 beforeEach(wipe);
 const T = '2026-12-29';
@@ -50,4 +50,16 @@ test('بحث عربي وتمييز عدد وأسبوع يبدأ السبت', () 
 test('المصحف كامل: ١١٤ سورة و٦٢٣٦ آية بلا فراغ', () => {
   const q = quran as unknown as [string, number, string[]][];
   expect(q).toHaveLength(114); expect(q.reduce((n, s) => n + s[2].length, 0)).toBe(6236); expect(q.every(s => s[2].every(v => v.trim()))).toBe(true);
+});
+
+test('المدة الباقية للهدف بالتمييز الصحيح', () => {
+  expect([left('2026-12-28', T), left(T, T), left('2026-12-30', T), left('2026-12-31', T), left('2027-01-22', T), left('2027-03-31', T)]).toEqual(['تجاوز موعده', 'ينتهي اليوم', 'بقي يوم واحد', 'بقي يومان', 'بقي ٣ أسابيع', 'بقي ٣ أشهر']);
+});
+test('بطاقة اليوم تختار أقرب هدف جارٍ وتؤخر المتأخر والمكتمل والمؤرشف', async () => {
+  const s = (done: boolean) => [{ id: 's', t: 'س', done }];
+  const near = await goal({ end: '2027-01-10', steps: s(false) }); await goal({ end: '2027-05-01' }); const late = await goal({ end: '2026-12-01' });
+  await goal({ end: '2026-12-30', steps: s(true) }); await goal({ end: '2026-12-30', archived: true });
+  expect(nearestGoal(await db.goals.toArray(), [], T)?.id).toBe(near);
+  expect(nearestGoal((await db.goals.toArray()).filter(g => g.id === late), [], T)?.id).toBe(late);
+  expect(nearestGoal([], [], T)).toBeUndefined();
 });

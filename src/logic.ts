@@ -40,6 +40,11 @@ export function goalProgress(g: Goal, tasks: Task[]) {
   const total = g.steps.length + extra.length, done = g.steps.filter(s => s.done).length + extra.filter(t => t.doneAt).length;
   return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
 }
+/** أقرب هدف لم يكتمل: ما لم يفت موعده أولًا، ثم ما بلا موعد، ثم المتأخر. */
+export function nearestGoal(goals: Goal[], tasks: Task[], today: string): Goal | undefined {
+  const rank = (g: Goal) => (!g.end ? 1 : g.end < today ? 2 : 0);
+  return goals.filter(g => !g.archived && goalProgress(g, tasks).pct < 100).sort((a, b) => rank(a) - rank(b) || a.end.localeCompare(b.end) || a.createdAt - b.createdAt)[0];
+}
 /** يحوّل مراحل الهدف التي لا مهمة لها إلى مهام موزعة بالتساوي حتى موعده. */
 export async function stepsToTasks(g: Goal, today = dayKey()) {
   const open = g.steps.filter(s => !s.done && !s.taskId); if (!open.length) return 0;

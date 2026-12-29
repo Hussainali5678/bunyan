@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, Settings as Gear, Sprout, X } from 'lucide-react';
-import { patch, type Entry, type Habit, type Hifz, type Log, type Task } from './db';
+import { patch, type Entry, type Goal, type Habit, type Hifz, type Log, type Task } from './db';
 import { area } from './content';
-import { count, fmtFull, hijri, num, parse, week } from './dates';
-import { bricks, toggleHabit } from './logic';
+import { count, left, fmtFull, hijri, num, parse, week } from './dates';
+import { bricks, goalProgress, nearestGoal, toggleHabit } from './logic';
 import { setKV, useAll, useApp, useKV } from './state';
 import { useInstaller } from './InstallSheet';
 import { useCloud, useSync } from './sync';
@@ -25,6 +25,7 @@ export default function Today() {
         {hOpen.map(x => <motion.li layout key={x.id} transition={spring} exit={{ opacity: 0 }} className="row"><div className="face"><Tick on={false} label={x.title} color={area(x.area).color} onClick={() => toggleHabit(x, today)} /><button className="row-main" onClick={() => go('plan-habits')}><strong>{x.title}</strong><span className="meta">عادة</span></button></div></motion.li>)}
         {due.slice(0, 3).map(x => <motion.li layout key={x.id} transition={spring} exit={{ opacity: 0 }} className="row"><div className="face"><Tick on={false} label={`راجعت ${hifzName(x, q)}`} color={area('faith').color} onClick={() => void rateHifz(x, true, today, hifzName(x, q)).then(() => toast('سُجلت المراجعة'))} /><button className="row-main" onClick={() => go('spirit-hifz')}><strong>{hifzName(x, q)}</strong><span className="meta">مراجعة حفظ</span></button></div></motion.li>)}</AnimatePresence></ul>}
       {nDone > 0 && <div className="done-b"><button className="more-b" aria-expanded={did} onClick={() => setDid(!did)}>أُنجز اليوم ({num(nDone)})<ChevronLeft style={{ transform: did ? 'rotate(-90deg)' : 'none' }} /></button><Fold open={did}><ul className="list">{done.map(t => <TaskRow key={t.id} t={t} />)}{hDone.map(x => <li key={x.id} className="row done"><div className="face"><Tick on label={x.title} color={area(x.area).color} onClick={() => toggleHabit(x, today)} /><span className="row-main"><strong>{x.title}</strong></span></div></li>)}</ul></Fold></div>}
+      <GoalNow />
       {prefs.spirit && <motion.button whileTap={{ scale: 0.98 }} className="hadith tease" onClick={() => go('spirit-bag')}><span className="by">{h.by}</span><blockquote>{h.text}</blockquote><span className="open">افتح حقيبة اليوم<ChevronLeft /></span></motion.button>}</main>{write && <EntryForm types={[['journal', 'يومية']]} onClose={() => setWrite(false)} />}</>;
 }
 /** تنبيه واحد في كل مرة، هو الأهم الآن، ويُخفى حتى الغد. */
@@ -34,3 +35,7 @@ function Nudge({ late, entries, hour, last, write }: { late: Task[]; entries: En
   const x = L.find(l => l[1] && hid[l[0]] !== today && !(['sync', 'install'].includes(l[0]) && hid[l[0]]));
   return <>{ins.sheet}<AnimatePresence initial={false}>{x && <motion.div key={x[0]} className="nudge" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0, marginBottom: 0, paddingBlock: 0 }}><p>{x[2]}</p><button className="link" onClick={x[4]}>{x[3]}</button><button className="icon" aria-label="أخفِ التنبيه" onClick={() => setKV('dismiss', { ...hid, [x[0]]: today })}><X /></button></motion.div>}</AnimatePresence></>;
 }
+
+/** أقرب هدف جارٍ، ليبقى ظاهرًا قرب مهام اليوم. لا يظهر لمن ليس له هدف. */
+function GoalNow() { const { today, go } = useApp(), tasks = useAll<Task>('tasks'), g = nearestGoal(useAll<Goal>('goals'), tasks, today); if (!g) return null; const p = goalProgress(g, tasks).pct, s = g.steps.find(x => !x.done);
+  return <button className="goal-now" onClick={() => go('plan-goals')}><span className="top"><span>أقرب أهدافك</span>{g.end && <span>{left(g.end, today)}</span>}</span><strong>{g.title}</strong><span className="track"><i><i style={{ width: `${p}%` }} /></i>{num(p)}٪</span>{s && <span className="next">المرحلة التالية: <b>{s.t}</b></span>}</button>; }

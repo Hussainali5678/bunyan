@@ -20,3 +20,5 @@ export const rel = (k: string, t: string) => { const n = diff(t, k); return n ==
 /** تمييز العدد: مفرد ومثنى وجمع. */
 export const count = (n: number, one: string, two: string, few: string, many: string) =>
   n === 0 ? `لا ${few}` : n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${num(n)} ${few}` : `${num(n)} ${many}`;
+
+export const left = (end: string, t: string) => { const n = diff(t, end); return n < 0 ? 'تجاوز موعده' : n === 0 ? 'ينتهي اليوم' : `بقي ${n < 14 ? count(n, 'يوم واحد', 'يومان', 'أيام', 'يومًا') : n < 60 ? count(Math.round(n / 7), 'أسبوع واحد', 'أسبوعان', 'أسابيع', 'أسبوعًا') : count(Math.round(n / 30), 'شهر واحد', 'شهران', 'أشهر', 'شهرًا')}`; };
