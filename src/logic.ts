@@ -1,0 +1,81 @@
+import { add, db, patch, remove, stamp, type Entry, type Goal, type Habit, type Hifz, type Log, type Task } from './db';
+import { addDays, addMonth, dayKey, diff, parse } from './dates';
+
+export const emptyTask = (over: Partial<Task> = {}): Omit<Task, 'id' | 'createdAt' | 'updatedAt'> => ({
+  title: '', note: '', date: '', time: '', priority: 'normal', area: 'self', steps: [], repeat: 'none', goalId: '', projectId: '', focus: '', doneAt: 0, doneDay: '', nextId: '', ...over,
+});
+export const emptyEntry = (over: Partial<Entry>): Omit<Entry, 'id' | 'createdAt' | 'updatedAt'> => ({
+  type: 'idea', day: dayKey(), title: '', body: '', area: 'self', answers: {}, fav: false, image: '', reviewOn: '', settled: false, ...over,
+});
+
+/** الموعد التالي بعد اليوم، حتى لا تتراكم نسخ عن أيام فائتة. */
+export function nextDate(date: string, repeat: Task['repeat'], today: string): string {
+  const anchor = parse(date).getDate(); let d = date;
+  do { d = repeat === 'daily' ? addDays(d, 1) : repeat === 'weekly' ? addDays(d, 7) : addMonth(d, anchor); } while (d <= today);
+  return d;
+}
+export async function toggleTask(t: Task, today = dayKey()) {
+  await db.transaction('rw', db.tasks, db.goals, db.gone, async () => {
+    if (t.doneAt) {
+      // التراجع يحذف النسخة التالية ما دامت لم تُنجز
+      const next = t.nextId ? await db.tasks.get(t.nextId) : undefined;
+      if (next && !next.doneAt) await remove('tasks', next.id);
+      await patch('tasks', t.id, { doneAt: 0, doneDay: '', nextId: '' });
+    } else {
+      let nextId = '';
+      if (t.repeat !== 'none') {
+        const s = stamp(); nextId = s.id;
+        await db.tasks.add({ ...t, ...s, date: nextDate(t.date || today, t.repeat, today), focus: '', nextId: '', steps: t.steps.map(x => ({ ...x, done: false })) });
+      }
+      await patch('tasks', t.id, { doneAt: Date.now(), doneDay: today, nextId });
+    }
+    const goal = t.goalId ? await db.goals.get(t.goalId) : undefined;
+    if (goal?.steps.some(s => s.taskId === t.id)) await patch('goals', goal.id, { steps: goal.steps.map(s => (s.taskId === t.id ? { ...s, done: !t.doneAt } : s)) });
+  });
+}
+/** التقدم من المراحل، ومن المهام المرتبطة التي ليست مرحلةً أصلًا، فلا يُحسب العمل مرتين. */
+export function goalProgress(g: Goal, tasks: Task[]) {
+  const linked = new Set(g.steps.map(s => s.taskId).filter(Boolean));
+  const extra = tasks.filter(t => t.goalId === g.id && !linked.has(t.id) && (t.repeat === 'none' || t.doneAt));
+  const total = g.steps.length + extra.length, done = g.steps.filter(s => s.done).length + extra.filter(t => t.doneAt).length;
+  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+/** يحوّل مراحل الهدف التي لا مهمة لها إلى مهام موزعة بالتساوي حتى موعده. */
+export async function stepsToTasks(g: Goal, today = dayKey()) {
+  const open = g.steps.filter(s => !s.done && !s.taskId); if (!open.length) return 0;
+  const from = g.start > today ? g.start : today, span = g.end > from ? diff(from, g.end) : open.length - 1;
+  const steps = [...g.steps];
+  await db.transaction('rw', db.tasks, db.goals, async () => {
+    for (let i = 0; i < open.length; i++) {
+      const id = await add<Task>('tasks', emptyTask({ title: open[i].t, area: g.area, goalId: g.id, date: addDays(from, open.length === 1 ? Math.max(0, span) : Math.round((span * i) / (open.length - 1))) }));
+      const at = steps.findIndex(s => s.id === open[i].id); steps[at] = { ...steps[at], taskId: id };
+    }
+    await patch('goals', g.id, { steps });
+  });
+  return open.length;
+}
+export async function toggleHabit(h: Habit, day: string) {
+  const old = await db.logs.where('[refId+day]').equals([h.id, day]).first();
+  if (old) return remove('logs', old.id);
+  await add<Log>('logs', { kind: 'habit', refId: h.id, day, minutes: 0, area: h.area, label: h.title });
+}
+export const STAGES = [1, 2, 4, 7, 14, 30];
+/** مراجعة متباعدة بسيطة: الإتقان يباعد الموعد، والتعثر يعيده إلى الغد. */
+export function hifzNext(h: Pick<Hifz, 'stage'>, firm: boolean, today: string) {
+  const stage = firm ? Math.min(h.stage + 1, STAGES.length - 1) : 0;
+  return { stage, last: today, due: addDays(today, STAGES[stage]) };
+}
+export interface Brick { id: string; label: string; area: string; at: number }
+const ENTRY_LABEL: Partial<Record<Entry['type'], string>> = { journal: 'يومية', review: 'مراجعة الأسبوع', soul: 'محاسبة', achievement: 'إنجاز', verse: 'تدبر آية', bag: 'تأمل الحقيبة' };
+/** كل فعل منجز لبنة. لا تُرسم خانة لما لم يُنجز. */
+export function bricks(tasks: Task[], logs: Log[], entries: Entry[], from: string, to: string): Brick[] {
+  const inside = (d: string) => d >= from && d <= to;
+  return [
+    ...tasks.filter(t => t.doneAt && inside(t.doneDay)).map(t => ({ id: t.id, label: t.title, area: t.area, at: t.doneAt })),
+    ...logs.filter(l => inside(l.day)).map(l => ({ id: l.id, label: l.label, area: l.area, at: l.createdAt })),
+    ...entries.filter(e => ENTRY_LABEL[e.type] && inside(e.day)).map(e => ({ id: e.id, label: ENTRY_LABEL[e.type]!, area: ['soul', 'verse', 'bag'].includes(e.type) ? 'faith' : e.area, at: e.createdAt })),
+  ].sort((a, b) => a.at - b.at);
+}
+/** بحث عربي لا يتأثر بالتشكيل ولا بصور الهمزة والتاء والياء. */
+export const plain = (s: string) => s.normalize('NFC').replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u08F0-\u08F2]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase();
+export const match = (q: string, ...f: string[]) => { const n = plain(q.trim()); return !n || f.some(x => plain(x).includes(n)); };

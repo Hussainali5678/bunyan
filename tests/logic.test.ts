@@ -1,0 +1,53 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, expect, test } from 'vitest';
+import { add, db, exportAll, importAll, remove, wipe, type Goal, type Habit, type Task } from '../src/db';
+import { addMonth, count, week } from '../src/dates';
+import { bricks, emptyTask, goalProgress, hifzNext, match, nextDate, stepsToTasks, toggleHabit, toggleTask } from '../src/logic';
+import quran from '../src/quran.json';
+beforeEach(wipe);
+const T = '2026-12-29';
+const goal = (o: Partial<Goal> = {}) => add<Goal>('goals', { title: 'هدف', why: '', horizon: 'year', area: 'study', start: '', end: '', steps: [], obstacles: '', parentId: '', archived: false, ...o });
+
+test('التكرار لا يراكم الأيام الفائتة ويحفظ آخر الشهر', () => {
+  expect(nextDate('2026-12-20', 'daily', T)).toBe('2026-12-30');
+  expect(nextDate('2026-12-15', 'weekly', T)).toBe('2027-01-05');
+  expect(addMonth('2026-01-31')).toBe('2026-02-28');
+  expect(nextDate('2026-01-31', 'monthly', '2026-03-01')).toBe('2026-03-31');
+});
+test('إنجاز مهمة مكررة ينشئ التالية والتراجع يحذفها', async () => {
+  const id = await add<Task>('tasks', emptyTask({ title: 'ورد', date: T, repeat: 'daily' }));
+  await toggleTask((await db.tasks.get(id))!, T); expect(await db.tasks.count()).toBe(2);
+  await toggleTask((await db.tasks.get(id))!, T); expect(await db.tasks.count()).toBe(1);
+  expect((await db.tasks.get(id))!.doneAt).toBe(0);
+});
+test('تحويل مراحل الهدف إلى مهام مرة واحدة، والإنجاز يعود إلى الهدف', async () => {
+  const id = await goal({ end: '2027-01-08', steps: ['أ', 'ب', 'ج'].map(t => ({ id: t, t, done: false })) });
+  expect(await stepsToTasks((await db.goals.get(id))!, T)).toBe(3);
+  expect(await stepsToTasks((await db.goals.get(id))!, T)).toBe(0);
+  const ts = (await db.tasks.toArray()).sort((a, b) => a.date.localeCompare(b.date));
+  expect(ts.map(t => t.date)).toEqual([T, '2027-01-03', '2027-01-08']);
+  await toggleTask(ts[0], T);
+  expect(goalProgress((await db.goals.get(id))!, await db.tasks.toArray())).toEqual({ total: 3, done: 1, pct: 33 });
+});
+test('العادة تتبدل، واللبنات تجمع المنجز وحده', async () => {
+  const id = await add<Habit>('habits', { title: 'قراءة', area: 'culture', days: [0], archived: false }), h = (await db.habits.get(id))!;
+  await toggleHabit(h, T); await add<Task>('tasks', emptyTask({ title: 'لم تنجز', date: T }));
+  const all = async () => bricks(await db.tasks.toArray(), await db.logs.toArray(), [], T, T);
+  expect(await all()).toHaveLength(1); await toggleHabit(h, T); expect(await all()).toHaveLength(0);
+});
+test('مراجعة الحفظ', () => { expect(hifzNext({ stage: 0 }, true, T)).toEqual({ stage: 1, last: T, due: '2026-12-31' }); expect(hifzNext({ stage: 4 }, false, T).due).toBe('2026-12-30'); });
+test('نسخ احتياطي واستعادة، والملف التالف لا يمس البيانات', async () => {
+  const id = await goal(); const b = JSON.stringify(await exportAll()); await remove('goals', id);
+  expect(await importAll(b)).toBe(1); expect(await db.goals.count()).toBe(1);
+  await expect(importAll('{}')).rejects.toThrow(); await expect(importAll('{"app":"bunyan","version":1,"data":{"tasks":[{}]}}')).rejects.toThrow('تالف');
+  expect(await db.goals.count()).toBe(1);
+});
+test('بحث عربي وتمييز عدد وأسبوع يبدأ السبت', () => {
+  expect(match('اهداف', 'أَهْداف')).toBe(true); expect(match('مدرسه', 'المدرسة')).toBe(true);
+  expect(count(2, 'مهمة', 'مهمتان', 'مهام', 'مهمة')).toBe('مهمتان'); expect(count(103, 'مهمة', 'مهمتان', 'مهام', 'مهمة')).toBe('١٠٣ مهام');
+  expect(week(T, 6)[0]).toBe('2026-12-26');
+});
+test('المصحف كامل: ١١٤ سورة و٦٢٣٦ آية بلا فراغ', () => {
+  const q = quran as unknown as [string, number, string[]][];
+  expect(q).toHaveLength(114); expect(q.reduce((n, s) => n + s[2].length, 0)).toBe(6236); expect(q.every(s => s[2].every(v => v.trim()))).toBe(true);
+});
