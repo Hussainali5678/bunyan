@@ -55,4 +55,4 @@ input:not([type=checkbox],[type=radio],[type=file]),select,textarea{width:100%;m
 .daily{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px}.daily button{position:relative;display:grid;justify-items:center;gap:6px;min-height:84px;align-content:center;border:0;border-radius:20px;background:var(--card);padding:10px 4px}.daily i{width:40px;height:36px;background:color-mix(in srgb,var(--c) 15%,var(--card))}.daily b{font-weight:600;font-size:14px;line-height:1.5}.daily .ok{position:absolute;top:9px;inset-inline-end:9px;width:18px;height:18px;color:var(--acc);stroke-width:3}
 .calm{display:flex;align-items:center;gap:10px;color:var(--soft);margin:0 2px 4px}.calm svg{color:var(--acc)}.kinds{margin-bottom:12px;gap:6px}.kinds .chip{padding:4px 14px}@media(max-width:345px){.tabs button{font-size:11px}.kinds .chip{padding:4px 10px}}
 .home .daily{margin:14px 0 0}
-.sheet input.title:focus-visible{outline:none;box-shadow:none;caret-color:var(--green,currentColor)}
+.sheet input.title:focus{box-shadow:none!important;caret-color:var(--acc)}
