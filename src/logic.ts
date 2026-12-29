@@ -42,11 +42,25 @@ export function goalProgress(g: Goal, tasks: Task[]) {
 }
 /** شطر الآية الثانية من الطلاق كما هو في نص المصحف: من «ومن يتق الله» إلى آخرها. */
 export const takwa = (ayah: string) => { const i = ayah.indexOf('وَمَن '); return i < 0 ? '' : ayah.slice(i); };
-/** نسبة ما أُدي من العادات في أيامها، من أول الأسبوع إلى اليوم. ولا تُحسب أيام قبل إنشاء العادة. */
-export function habitRate(habits: Habit[], logs: Log[], days: string[], today: string): number | null {
+/** ما أُدي من العادات وما استُحق في أيامها، من أول الأسبوع إلى اليوم. ولا تُحسب أيام قبل إنشاء العادة. */
+export function habitWeek(habits: Habit[], logs: Log[], days: string[], today: string) {
   let due = 0, got = 0;
   for (const h of habits.filter(x => !x.archived)) { const from = dayKey(new Date(h.createdAt)); for (const d of days) { const hit = logs.some(l => l.refId === h.id && l.day === d); if (d > today || !(hit || (d >= from && h.days.includes(parse(d).getDay())))) continue; due++; if (hit) got++; } }
-  return due ? Math.round((got / due) * 100) : null;
+  return { got, due };
+}
+export type Range = 'week' | 'month' | 'year';
+/**
+ * عدد ما أُنجز في كل يوم (أو شهر في مدى السنة)، من تواريخ الإنجاز المسجلة.
+ * ليس نسبة: نقل المهمة إلى يوم آخر يمحو موعدها الأول، فلا يُعرف ما كان مستحقًا في يوم مضى.
+ * ما قبل أول سجل يبقى null، والمقارنة null ما لم تغطِّ السجلات المدة السابقة كاملة. العبادات خارج العد.
+ */
+export function trend(tasks: Task[], habits: Habit[], logs: Log[], range: Range, today: string) {
+  const days = [...tasks.filter(t => t.doneAt && t.doneDay && t.area !== 'faith').map(t => t.doneDay), ...logs.filter(l => l.kind !== 'hifz' && l.area !== 'faith').map(l => l.day)].filter(d => d <= today);
+  const first = [...days, ...[...tasks, ...habits].map(r => dayKey(new Date(r.createdAt)))].reduce((a, b) => (a < b ? a : b), today);
+  const len = range === 'week' ? 7 : range === 'month' ? 30 : 12, key = (d: string) => (range === 'year' ? d.slice(0, 7) + '-01' : d), back = (n: number) => { if (range !== 'year') return addDays(today, -n); const d = parse(key(today)); d.setMonth(d.getMonth() - n); return dayKey(d); };
+  const by = new Map<string, number>(); for (const d of days) by.set(key(d), (by.get(key(d)) ?? 0) + 1);
+  const span = (from: number) => Array.from({ length: len }, (_, i) => back(from - i)), sum = (l: string[]) => l.reduce((n, k) => n + (by.get(k) ?? 0), 0), now = span(len - 1), old = span(2 * len - 1);
+  return { points: now.map(k => ({ key: k, n: k < key(first) ? null : by.get(k) ?? 0 })), total: sum(now), before: first <= old[0] ? sum(old) : null };
 }
 /** أقرب هدف لم يكتمل: ما لم يفت موعده أولًا، ثم ما بلا موعد، ثم المتأخر. */
 export function nearestGoal(goals: Goal[], tasks: Task[], today: string): Goal | undefined {

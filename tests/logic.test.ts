@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import { add, db, exportAll, importAll, remove, wipe, type Goal, type Habit, type Log, type Task } from '../src/db';
 import { addMonth, count, left, week } from '../src/dates';
-import { bricks, emptyTask, goalProgress, habitRate, hifzNext, match, nearestGoal, nextDate, stepsToTasks, takwa, toggleHabit, toggleTask } from '../src/logic';
+import { bricks, emptyTask, goalProgress, habitWeek, hifzNext, match, nearestGoal, nextDate, stepsToTasks, takwa, toggleHabit, toggleTask, trend } from '../src/logic';
 import quran from '../src/quran.json';
 beforeEach(wipe);
 const T = '2026-12-29';
@@ -63,13 +63,22 @@ test('بطاقة اليوم تختار أقرب هدف جارٍ وتؤخر ال�
   expect(nearestGoal((await db.goals.toArray()).filter(g => g.id === late), [], T)?.id).toBe(late);
   expect(nearestGoal([], [], T)).toBeUndefined();
 });
-test('نسبة العادات تحسب الأيام المستحقة منذ إنشاء العادة فقط', () => {
+test('عادات الأسبوع تحسب الأيام المستحقة منذ إنشاء العادة فقط', () => {
   const h = (o: Partial<Habit> = {}) => ({ id: 'h', title: '', area: 'self', days: [0, 1, 2, 3, 4, 5, 6], archived: false, createdAt: new Date(2026, 11, 26, 9).getTime(), updatedAt: 0, ...o }) as Habit, l = (day: string) => ({ id: day, kind: 'habit', refId: 'h', day, minutes: 0, area: 'self', label: '', createdAt: 0, updatedAt: 0 }) as Log, w = week(T, 6);
-  expect(habitRate([h()], [l('2026-12-26'), l('2026-12-28')], w, T)).toBe(50);
-  expect(habitRate([h({ createdAt: new Date(2026, 11, 29, 9).getTime() })], [l(T)], w, T)).toBe(100);
-  expect(habitRate([h({ archived: true })], [], w, T)).toBeNull();
+  expect(habitWeek([h()], [l('2026-12-26'), l('2026-12-28')], w, T)).toEqual({ got: 2, due: 4 });
+  expect(habitWeek([h({ createdAt: new Date(2026, 11, 29, 9).getTime() })], [l(T)], w, T)).toEqual({ got: 1, due: 1 });
+  expect(habitWeek([h({ archived: true })], [], w, T)).toEqual({ got: 0, due: 0 });
 });
 test('آية الصفحة الأولى تُقتطع من نص المصحف', () => {
   const bare = takwa((quran as unknown as [string, number, string[]][])[64][2][1]).replace(/[^\u0621-\u064A\u0671 ]/g, '');
   expect(bare).toBe('ومن يتق ٱلله يجعل له مخرجا');
+});
+test('خط الإنجاز من السجلات الفعلية: لا نقاط قبل أول سجل ولا مقارنة ناقصة ولا عبادات', () => {
+  const at = (d: string) => { const [y, m, n] = d.split('-').map(Number); return new Date(y, m - 1, n, 9).getTime(); }, task = (d: string, area = 'work') => ({ ...emptyTask({ title: d, area, date: d, doneAt: at(d), doneDay: d }), id: d + area, createdAt: at(d), updatedAt: 0 }) as Task;
+  const few = [task('2026-12-27'), task('2026-12-27', 'faith'), task(T)], a = trend(few, [], [], 'week', T);
+  expect(a.points.map(p => p.n)).toEqual([null, null, null, null, 1, 0, 1]); expect(a.total).toBe(2); expect(a.before).toBeNull();
+  const long = [...few, task('2026-12-16'), task('2026-12-20')], b = trend(long, [], [], 'week', T);
+  expect(b.points[0].n).toBe(0); expect(b.before).toBe(2);
+  const y = trend(long, [], [], 'year', T); expect(y.points.length).toBe(12); expect(y.points[11]).toEqual({ key: '2026-12-01', n: 4 }); expect(y.points[10].n).toBeNull();
+  expect(trend([], [], [], 'month', T).total).toBe(0);
 });
