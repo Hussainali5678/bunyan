@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import { add, db, exportAll, importAll, remove, wipe, type Goal, type Habit, type Log, type Task } from '../src/db';
 import { addMonth, count, left, week } from '../src/dates';
-import { bricks, emptyTask, goalProgress, habitWeek, hifzNext, match, nearestGoal, nextDate, stepsToTasks, takwa, toggleHabit, toggleTask, trend } from '../src/logic';
+import { bricks, curve, emptyTask, goalProgress, habitWeek, hifzNext, match, nearestGoal, nextDate, stepsToTasks, takwa, toggleHabit, toggleTask, trend } from '../src/logic';
 import quran from '../src/quran.json';
 beforeEach(wipe);
 const T = '2026-12-29';
@@ -81,4 +81,9 @@ test('خط الإنجاز من السجلات الفعلية: لا نقاط قب
   expect(b.points[0].n).toBe(0); expect(b.before).toBe(2);
   const y = trend(long, [], [], 'year', T); expect(y.points.length).toBe(12); expect(y.points[11]).toEqual({ key: '2026-12-01', n: 4 }); expect(y.points[10].n).toBeNull();
   expect(trend([], [], [], 'month', T).total).toBe(0);
+});
+test('منحنى الخط يمر بالنقاط ولا يتجاوز أعلاها وأدناها', () => {
+  const p = [[300, 100], [200, 20], [100, 60], [0, 60]], c = curve(p); expect(c.match(/C/g)?.length).toBe(3);
+  const ys = c.replace(/[MC]/g, ' ').trim().split(/ +/).map(Number).filter((_, i) => i % 2); expect(Math.min(...ys)).toBeGreaterThanOrEqual(20); expect(Math.max(...ys)).toBeLessThanOrEqual(100);
+  expect(curve([])).toBe('');
 });

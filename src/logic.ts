@@ -48,6 +48,12 @@ export function habitWeek(habits: Habit[], logs: Log[], days: string[], today: s
   for (const h of habits.filter(x => !x.archived)) { const from = dayKey(new Date(h.createdAt)); for (const d of days) { const hit = logs.some(l => l.refId === h.id && l.day === d); if (d > today || !(hit || (d >= from && h.days.includes(parse(d).getDay())))) continue; due++; if (hit) got++; } }
   return { got, due };
 }
+/** منحنى ناعم يمر بكل نقطة ولا يتجاوز قيمها، فلا يوحي بصعود لم يقع. */
+export function curve(p: number[][]) {
+  const n = p.length; if (!n) return '';
+  const k = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0])), m = p.map((_, i) => (i === 0 ? k[0] ?? 0 : i === n - 1 ? k[n - 2] : k[i - 1] * k[i] <= 0 ? 0 : (2 * k[i - 1] * k[i]) / (k[i - 1] + k[i])));
+  return `M${p[0][0]} ${p[0][1]}` + p.slice(1).map((q, i) => { const h = (q[0] - p[i][0]) / 3; return `C${[p[i][0] + h, p[i][1] + m[i] * h, q[0] - h, q[1] - m[i + 1] * h, q[0], q[1]].map(v => +v.toFixed(2)).join(' ')}`; }).join('');
+}
 export type Range = 'week' | 'month' | 'year';
 /**
  * عدد ما أُنجز في كل يوم (أو شهر في مدى السنة)، من تواريخ الإنجاز المسجلة.
