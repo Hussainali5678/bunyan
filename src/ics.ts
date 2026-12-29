@@ -10,7 +10,7 @@ export function ics(list: Remind[], now = new Date()) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bunyan//AR', 'CALSCALE:GREGORIAN', ...list.flatMap(r => ['BEGIN:VEVENT', `UID:${r.uid}@bunyan`, `DTSTAMP:${st}`, `DTSTART:${D(r.date, r.time)}`, 'DURATION:PT15M', ...(r.rule ? [`RRULE:${r.rule}`] : []), `SUMMARY:${esc(r.title)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(r.title)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }
 export function reminders(tasks: Task[], r: { pact: string; audit: string; journal: string; review: string }, today: string, weekFirst: number): Remind[] {
-  const out: Remind[] = tasks.filter(t => !t.doneAt && t.time && t.date >= today).map(t => ({ uid: t.id, title: t.title, date: t.date, time: t.time, rule: t.repeat === 'none' ? undefined : `FREQ=${t.repeat.toUpperCase()}` }));
+  const out: Remind[] = tasks.filter(t => !t.doneAt && t.time && t.date >= today).map(t => ({ uid: t.id, title: t.title, date: t.date === today && t.time < '03:00' ? addDays(t.date, 1) : t.date, time: t.time, rule: t.repeat === 'none' ? undefined : `FREQ=${t.repeat.toUpperCase()}` }));
   if (r.pact) out.push({ uid: 'bag', title: 'المشارطة: عاهد نفسك على يوم واحد', date: addDays(today, 1), time: r.pact, rule: 'FREQ=DAILY' });
   if (r.audit) out.push({ uid: 'audit', title: 'المحاسبة: دقيقتان قبل النوم', date: today, time: r.audit, rule: 'FREQ=DAILY' });
   if (r.journal) out.push({ uid: 'journal', title: 'يوميات بُنيان', date: today, time: r.journal, rule: 'FREQ=DAILY' });

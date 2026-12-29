@@ -2,13 +2,14 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import { db, exportAll, importAll, wipe } from '../src/db';
 import { emptyEntry } from '../src/logic';
+import { backupDue } from '../src/backup';
 import { ics, reminders } from '../src/ics';
 import { merge, type Bundle } from '../src/sync';
 import { disable, enable, lock, openEntry, saveEntry, unlock } from '../src/vault';
 import DB from '../src/murabata/content.json';
 import { adopt, blank, join, type MurState } from '../src/murabata/engine.js';
 import { load, save } from '../src/murabata/keep';
-import quran from '../src/quran.json';
+import quran from './quran.json';
 beforeEach(async () => { lock(); await wipe(); });
 const R = (id: string, updatedAt: number, v = '') => ({ id, updatedAt, v });
 test('الدمج يعطي النتيجة نفسها بأي ترتيب، والحذف الأحدث يغلب', () => {
@@ -56,3 +57,13 @@ test('نسخة التطبيق الأصلي تُضم ولا تستبدل يومً
   expect(r.days['2026-12-28']).toEqual(D); expect(Object.keys(r.days).sort()).toEqual(['2026-12-27', '2026-12-28']); expect(r.fav).toEqual(['h:2.38']); expect(JSON.stringify(join(blank(), file))).not.toContain('pin');
   expect(adopt('x')).toEqual(blank()); expect(adopt({ days: 5, debt: { p: 1 } }).days).toEqual({});
 });
+test('التذكير بالنسخة بعد شهر من آخر نسخة، أو من أول سجل، ولا يأتي ختمه من نسخة مستعادة', async () => {
+  const day = 864e5, now = Date.now(), r = (d: number) => [{ createdAt: now - d * day }];
+  expect(backupDue(0, [], now)).toBe(false); expect(backupDue(0, r(5), now)).toBe(false); expect(backupDue(0, r(31), now)).toBe(true); expect(backupDue(now - 3 * day, r(90), now)).toBe(false); expect(backupDue(now - 31 * day, r(90), now)).toBe(true);
+  await db.settings.put({ key: 'backup', value: 5 }); const b = JSON.stringify(await exportAll()); await db.settings.put({ key: 'backup', value: 9 }); await importAll(b); expect((await db.settings.get('backup'))!.value).toBe(9);
+});
+test('مسودة العهد والمحاسبة والرصيد القديم تبقى في السجل', async () => {
+  const s: MurState = { ...blank(), ready: 1, xp: 340, days: { '2026-12-28': D }, drafts: { '2026-12-29': { k: '2026-12-29', s: 2 } }, pd: { k: '2026-12-29', c: ['عهد'] } };
+  await save(s); const back = await load(); expect(back.xp).toBe(340); expect(back.drafts).toEqual(s.drafts); expect(back.pd).toEqual(s.pd);
+});
+test('كل قصيدة عليها علامة حالها من التحقق', () => { expect(Object.values(DB.N as Record<string, { k: string; chk?: number }>).filter(n => n.k === 's').every(n => n.chk)).toBe(true); });

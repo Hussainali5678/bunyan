@@ -7,3 +7,6 @@ export const AREAS: Area[] = [
   { id: 'work', name: 'مهني', color: '#e0a02a' }, { id: 'social', name: 'اجتماعي', color: '#e2705a' }, { id: 'health', name: 'صحي', color: '#6bb53a' }, { id: 'self', name: 'شخصي', color: '#8579e0' },
 ];
 export const area = (id: string) => AREAS.find(a => a.id === id) ?? AREAS[6];
+
+/** الطلاق، من الآية ٢: منقولة آليًّا من ملف المصحف، ويقابلها به اختبار. */
+export const TAKWA = "وَمَن يَتَّقِ ٱللَّهَ يَجۡعَل لَّهُۥ مَخۡرَجࣰا";

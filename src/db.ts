@@ -14,7 +14,7 @@ export interface Goal extends Base {
   steps: Step[]; obstacles: string; parentId: string; archived: boolean;
 }
 export interface Project extends Base { title: string; note: string; area: string; goalId: string; end: string; status: 'plan' | 'doing' | 'done' }
-export interface Habit extends Base { title: string; area: string; days: number[]; archived: boolean }
+export interface Habit extends Base { title: string; area: string; days: number[]; archived: boolean; /** ما يسبقها في اليوم، ليذكّر بها */ after?: string }
 /** سجل موحد لكل فعل مؤرخ: عادة، وقت قراءة أو تعلم، مراجعة حفظ. */
 export interface Log extends Base { kind: 'habit' | 'read' | 'learn' | 'hifz'; refId: string; day: string; minutes: number; area: string; label: string }
 export type EntryType = 'journal' | 'idea' | 'event' | 'achievement' | 'quote' | 'decision' | 'review' | 'soul' | 'verse' | 'bag';
@@ -71,6 +71,7 @@ export async function exportAll(): Promise<Backup> {
   for (const t of TABLES) data[t] = await db.table(t).toArray();
   return { app: 'bunyan', version: 1, at: new Date().toISOString(), data };
 }
+/** أحوال هذا الجهاز وحده، فلا تأتي من نسخة. */ const HERE = ['sync', 'backup'];
 /** يتحقق من الملف كاملًا قبل أن يمس البيانات الحالية، ثم يستبدلها دفعة واحدة. */
 export async function importAll(text: string): Promise<number> {
   let b: Backup;
@@ -86,7 +87,7 @@ export async function importAll(text: string): Promise<number> {
     for (const t of TABLES) {
       const old = (await db.table(t).toArray()) as { id: string; key?: string }[], rows = (b.data[t] ?? []) as Record<string, unknown>[];
       await db.table(t).clear();
-      if (t === 'settings') { await db.table(t).bulkAdd([...rows.filter(r => r.key !== 'sync').map(r => ({ ...r, u: now })), ...old.filter(o => o.key === 'sync')]); continue; }
+      if (t === 'settings') { await db.table(t).bulkAdd([...rows.filter(r => !HERE.includes(r.key as string)).map(r => ({ ...r, u: now })), ...old.filter(o => HERE.includes(o.key!))]); continue; }
       // النسخة المستعادة هي المعتمدة، حتى على الأجهزة المتزامنة
       const keep = new Set(rows.map(r => r.id));
       await db.gone.bulkPut(old.filter(o => !keep.has(o.id)).map(o => ({ id: o.id, table: t, at: now, bucket: bucketOf(t, o) })));

@@ -13,7 +13,7 @@ export function merge(a: Bundle, b?: Bundle): Bundle {
   return { r, g };
 }
 const sign = (b?: Bundle) => (b ? [...Object.values(b.r).map(x => `${x.id}@${x.updatedAt}`), ...Object.entries(b.g).map(([i, t]) => `${i}!${t}`)].sort().join() : '');
-const LOCAL = ['sync', 'dismiss'], safe = (s: string) => s.replace(/[^\w.~:@+-]/g, '_');
+const LOCAL = ['sync', 'dismiss', 'backup'], safe = (s: string) => s.replace(/[^\w.~:@+-]/g, '_');
 /** الصور تبقى على الجهاز الذي أضيفت منه. */
 const outgoing = (x: Rec): Rec => { if (!x.image && !x.encImg) return x; const { encImg: _e, ...p } = x; return { ...p, image: '', noimg: true }; };
 

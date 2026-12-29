@@ -1,9 +1,11 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import { add, db, exportAll, importAll, remove, wipe, type Goal, type Habit, type Log, type Task } from '../src/db';
-import { addMonth, count, left, week } from '../src/dates';
-import { bricks, curve, emptyTask, goalProgress, habitWeek, match, nearestGoal, nextDate, stepsToTasks, takwa, toggleHabit, toggleTask, trend } from '../src/logic';
-import quran from '../src/quran.json';
+import { addMonth, clock, count, dayKey, dayNow, left, week } from '../src/dates';
+import { TAKWA } from '../src/content';
+import { emptyEntry } from '../src/logic';
+import { bricks, curve, emptyTask, goalProgress, habitWeek, match, nearestGoal, nextDate, stepsToTasks, toggleHabit, toggleTask, trend } from '../src/logic';
+import quran from './quran.json';
 beforeEach(wipe);
 const T = '2026-12-29';
 const goal = (o: Partial<Goal> = {}) => add<Goal>('goals', { title: 'هدف', why: '', horizon: 'year', area: 'study', start: '', end: '', steps: [], obstacles: '', parentId: '', archived: false, ...o });
@@ -68,8 +70,9 @@ test('عادات الأسبوع تحسب الأيام المستحقة منذ إ
   expect(habitWeek([h({ createdAt: new Date(2026, 11, 29, 9).getTime() })], [l(T)], w, T)).toEqual({ got: 1, due: 1 });
   expect(habitWeek([h({ archived: true })], [], w, T)).toEqual({ got: 0, due: 0 });
 });
-test('آية الصفحة الأولى تُقتطع من نص المصحف', () => {
-  const bare = takwa((quran as unknown as [string, number, string[]][])[64][2][1]).replace(/[^\u0621-\u064A\u0671 ]/g, '');
+test('آية الصفحة الأولى هي نص المصحف حرفًا وحركة', () => {
+  const ayah = (quran as unknown as [string, number, string[]][])[64][2][1]; expect(ayah.endsWith(TAKWA)).toBe(true);
+  const bare = TAKWA.replace(/[^\u0621-\u064A\u0671 ]/g, '');
   expect(bare).toBe('ومن يتق ٱلله يجعل له مخرجا');
 });
 test('خط الإنجاز من السجلات الفعلية: لا نقاط قبل أول سجل ولا مقارنة ناقصة ولا عبادات', () => {
@@ -86,3 +89,10 @@ test('منحنى الخط يمر بالنقاط ولا يتجاوز أعلاها
   const ys = c.replace(/[MC]/g, ' ').trim().split(/ +/).map(Number).filter((_, i) => i % 2); expect(Math.min(...ys)).toBeGreaterThanOrEqual(20); expect(Math.max(...ys)).toBeLessThanOrEqual(100);
   expect(curve([])).toBe('');
 });
+test('اليوم يبدأ الثالثة فجرًا للجديد، وما سُجل من قبل يبقى بتاريخه', async () => {
+  expect(dayNow(new Date(2026, 11, 30, 2, 59))).toBe('2026-12-29'); expect(dayNow(new Date(2026, 11, 30, 3, 0))).toBe('2026-12-30'); expect(dayNow(new Date(2027, 0, 1, 1))).toBe('2026-12-31'); expect(dayKey(new Date(2026, 11, 30, 1))).toBe('2026-12-30');
+  expect(emptyEntry({}).day).toBe(dayNow());
+  const id = await add<Task>('tasks', emptyTask({ title: 'سهرة', date: '2026-12-30', doneAt: new Date(2026, 11, 30, 1).getTime(), doneDay: '2026-12-30' })), b = JSON.stringify(await exportAll()); await wipe(); await importAll(b);
+  expect((await db.tasks.get(id))!).toMatchObject({ date: '2026-12-30', doneDay: '2026-12-30' });
+});
+test('وقت المهمة يُعرض بالأرقام العربية', () => { expect(clock('14:30')).toMatch(/^٢:٣٠/); expect(clock('')).toBe(''); });

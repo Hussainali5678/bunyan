@@ -12,6 +12,7 @@ export const onVault = (f: () => void) => { listeners.add(f); return () => { lis
 const tell = () => listeners.forEach(f => f());
 export const isOpen = () => keys.size > 0;
 export async function seal(k: string, text: string): Promise<Sealed> { const iv = rnd(12); return { k, iv: b64(iv), d: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.get(k)!, new TextEncoder().encode(text))) }; }
+export const sealText = async (t: string) => { const k = (await vaults()).find(x => keys.has(x.id))?.id; if (!k) throw new Error('مقفل'); return seal(k, t); };
 export async function open(s: Sealed) { const k = keys.get(s.k); if (!k) return null; try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(s.iv) as BufferSource }, k, raw(s.d) as BufferSource)); } catch { return null; } }
 export async function sealEntry(e: Entry): Promise<Entry> {
   const v = await vaults(); if (!v.length || !SECRET.includes(e.type)) return e;

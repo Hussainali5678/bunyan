@@ -1,11 +1,11 @@
 import { add, db, patch, remove, stamp, type Entry, type Goal, type Habit, type Hifz, type Log, type Task } from './db';
-import { addDays, addMonth, dayKey, diff, parse } from './dates';
+import { addDays, addMonth, dayKey, dayNow, diff, parse } from './dates';
 
 export const emptyTask = (over: Partial<Task> = {}): Omit<Task, 'id' | 'createdAt' | 'updatedAt'> => ({
   title: '', note: '', date: '', time: '', priority: 'normal', area: 'self', steps: [], repeat: 'none', goalId: '', projectId: '', focus: '', doneAt: 0, doneDay: '', nextId: '', ...over,
 });
 export const emptyEntry = (over: Partial<Entry>): Omit<Entry, 'id' | 'createdAt' | 'updatedAt'> => ({
-  type: 'idea', day: dayKey(), title: '', body: '', area: 'self', answers: {}, fav: false, image: '', reviewOn: '', settled: false, ...over,
+  type: 'idea', day: dayNow(), title: '', body: '', area: 'self', answers: {}, fav: false, image: '', reviewOn: '', settled: false, ...over,
 });
 
 /** الموعد التالي بعد اليوم، حتى لا تتراكم نسخ عن أيام فائتة. */
@@ -14,7 +14,7 @@ export function nextDate(date: string, repeat: Task['repeat'], today: string): s
   do { d = repeat === 'daily' ? addDays(d, 1) : repeat === 'weekly' ? addDays(d, 7) : addMonth(d, anchor); } while (d <= today);
   return d;
 }
-export async function toggleTask(t: Task, today = dayKey()) {
+export async function toggleTask(t: Task, today = dayNow()) {
   await db.transaction('rw', db.tasks, db.goals, db.gone, async () => {
     if (t.doneAt) {
       // التراجع يحذف النسخة التالية ما دامت لم تُنجز
@@ -40,8 +40,6 @@ export function goalProgress(g: Goal, tasks: Task[]) {
   const total = g.steps.length + extra.length, done = g.steps.filter(s => s.done).length + extra.filter(t => t.doneAt).length;
   return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
 }
-/** شطر الآية الثانية من الطلاق كما هو في نص المصحف: من «ومن يتق الله» إلى آخرها. */
-export const takwa = (ayah: string) => { const i = ayah.indexOf('وَمَن '); return i < 0 ? '' : ayah.slice(i); };
 /** ما أُدي من العادات وما استُحق في أيامها، من أول الأسبوع إلى اليوم. ولا تُحسب أيام قبل إنشاء العادة. */
 export function habitWeek(habits: Habit[], logs: Log[], days: string[], today: string) {
   let due = 0, got = 0;
@@ -74,7 +72,7 @@ export function nearestGoal(goals: Goal[], tasks: Task[], today: string): Goal |
   return goals.filter(g => !g.archived && goalProgress(g, tasks).pct < 100).sort((a, b) => rank(a) - rank(b) || a.end.localeCompare(b.end) || a.createdAt - b.createdAt)[0];
 }
 /** يحوّل مراحل الهدف التي لا مهمة لها إلى مهام موزعة بالتساوي حتى موعده. */
-export async function stepsToTasks(g: Goal, today = dayKey()) {
+export async function stepsToTasks(g: Goal, today = dayNow()) {
   const open = g.steps.filter(s => !s.done && !s.taskId); if (!open.length) return 0;
   const from = g.start > today ? g.start : today, span = g.end > from ? diff(from, g.end) : open.length - 1;
   const steps = [...g.steps];
