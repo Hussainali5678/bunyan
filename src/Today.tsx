@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, Plus, Settings as Gear, Sprout, X, type LucideIcon } from 'lucide-react';
-import { add, patch, type Entry, type Habit, type Hifz, type Log, type Task } from './db';
+import { add, patch, type Entry, type Habit, type Log, type Task } from './db';
 import { area } from './content';
 import { count, fmtFull, hijri, num, parse, week } from './dates';
 import { emptyTask, takwa, toggleHabit } from './logic';
@@ -13,21 +13,20 @@ import { Scene } from './Scene';
 import { Empty, Fold, Tick, spring } from './ui';
 import { TaskRow, sortTasks } from './Tasks';
 import { EntryForm } from './Mine';
-import { hifzName, rateHifz, useQuran } from './Spirit';
+import { useQuran } from './quran';
 
 const LIMIT = 4;
 export interface Tile { to: string; name: string; icon: LucideIcon; color: string }
 export default function Today({ tiles }: { tiles: Tile[] }) {
-  const { today, prefs, go, toast, compose } = useApp(), tasks = useAll<Task>('tasks'), logs = useAll<Log>('logs'), entries = useAll<Entry>('entries'), habits = useAll<Habit>('habits'), hifz = useAll<Hifz>('hifz'), q = useQuran(); const [all, setAll] = useState(false), [did, setDid] = useState(false), [write, setWrite] = useState(false);
+  const { today, prefs, go, toast, compose } = useApp(), tasks = useAll<Task>('tasks'), logs = useAll<Log>('logs'), entries = useAll<Entry>('entries'), habits = useAll<Habit>('habits'); const [all, setAll] = useState(false), [did, setDid] = useState(false), [write, setWrite] = useState(false);
   const hr = new Date().getHours(), hi = hr < 4 ? 'طابت ليلتك' : hr < 12 ? 'صباح الخير' : hr < 18 ? 'طاب يومك' : 'مساء الخير', w = week(today, prefs.weekStart);
   const mine = tasks.filter(t => (t.doneAt ? t.doneDay === today : t.date === today || t.focus === today)), focus = mine.find(t => t.focus === today && !t.doneAt), open = mine.filter(t => !t.doneAt && t !== focus).sort(sortTasks), shown = all ? open : open.slice(0, LIMIT - (focus ? 1 : 0)), hidden = open.length - shown.length;
-  const hs = habits.filter(h => !h.archived && h.days.includes(parse(today).getDay())), got = (h: Habit) => logs.some(l => l.refId === h.id && l.day === today), hOpen = hs.filter(h => !got(h)), hDone = hs.filter(got), due = prefs.spirit ? hifz.filter(h => h.due <= today) : [], done = mine.filter(t => t.doneAt), nDone = done.length + hDone.length, nothing = !focus && !open.length && !hOpen.length && !due.length, total = nDone + (focus ? 1 : 0) + open.length + hOpen.length;
+  const hs = habits.filter(h => !h.archived && h.days.includes(parse(today).getDay())), got = (h: Habit) => logs.some(l => l.refId === h.id && l.day === today), hOpen = hs.filter(h => !got(h)), hDone = hs.filter(got), done = mine.filter(t => t.doneAt), nDone = done.length + hDone.length, nothing = !focus && !open.length && !hOpen.length, total = nDone + (focus ? 1 : 0) + open.length + hOpen.length;
   return <><header className="hero"><Scene cover={coverOf(prefs)} /><div className="hero-in"><div className="hero-t"><div><h1>بُنيان</h1><p>{hi}{prefs.name && ` ${prefs.name}`}</p><p>{fmtFull(today)}<br />{hijri(today, prefs.hijri)}</p></div><button className="icon" aria-label="الإعدادات" onClick={() => go('prefs')}><Gear /></button></div>{prefs.spirit && <Verse />}</div></header>
     <main className="home">
       <Nudge late={tasks.filter(t => !t.doneAt && t.date && t.date < today)} entries={entries} hour={hr} last={today === w[6]} write={() => setWrite(true)} />
       <h2 className="h-day">يومك<button className="link" onClick={() => go('plan-tasks')}>عرض الكل</button></h2>{total > 0 && <div className="day-bar"><i><i style={{ width: `${(nDone / total) * 100}%` }} /></i><span>{nDone === total ? 'اكتمل يومك' : `أُنجز ${num(nDone)} من ${num(total)}`}</span></div>}{nothing ? <Empty icon={Sprout} text={nDone ? 'أنجزت كل ما في يومك.' : 'يومك فارغ. ما أول شيء تريد إنجازه؟'} action="أضف مهمة" onClick={() => compose()} /> : <ul className="list"><AnimatePresence initial={false} mode="popLayout">{focus && <TaskRow key={focus.id} t={focus} big />}{shown.map(t => <TaskRow key={t.id} t={t} />)}{hidden > 0 && <motion.li layout key="more"><button className="link" onClick={() => setAll(true)}>أظهر {count(hidden, 'مهمة أخرى', 'مهمتين أخريين', 'مهام أخرى', 'مهمة أخرى')}</button></motion.li>}
-        {hOpen.map(x => <motion.li layout key={x.id} transition={spring} exit={{ opacity: 0 }} className="row"><div className="face"><Tick on={false} label={x.title} color={area(x.area).color} onClick={() => toggleHabit(x, today)} /><button className="row-main" onClick={() => go('plan-habits')}><strong>{x.title}</strong><span className="meta">عادة</span></button></div></motion.li>)}
-        {due.slice(0, 3).map(x => <motion.li layout key={x.id} transition={spring} exit={{ opacity: 0 }} className="row"><div className="face"><Tick on={false} label={`راجعت ${hifzName(x, q)}`} color={area('faith').color} onClick={() => void rateHifz(x, true, today, hifzName(x, q)).then(() => toast('سُجلت المراجعة'))} /><button className="row-main" onClick={() => go('spirit-hifz')}><strong>{hifzName(x, q)}</strong><span className="meta">مراجعة حفظ</span></button></div></motion.li>)}</AnimatePresence></ul>}{!nothing && <Quick />}
+        {hOpen.map(x => <motion.li layout key={x.id} transition={spring} exit={{ opacity: 0 }} className="row"><div className="face"><Tick on={false} label={x.title} color={area(x.area).color} onClick={() => toggleHabit(x, today)} /><button className="row-main" onClick={() => go('plan-habits')}><strong>{x.title}</strong><span className="meta">عادة</span></button></div></motion.li>)}</AnimatePresence></ul>}{!nothing && <Quick />}
       {nDone > 0 && <div className="done-b"><button className="more-b" aria-expanded={did} onClick={() => setDid(!did)}>أُنجز اليوم ({num(nDone)})<ChevronLeft style={{ transform: did ? 'rotate(-90deg)' : 'none' }} /></button><Fold open={did}><ul className="list">{done.map(t => <TaskRow key={t.id} t={t} />)}{hDone.map(x => <li key={x.id} className="row done"><div className="face"><Tick on label={x.title} color={area(x.area).color} onClick={() => toggleHabit(x, today)} /><span className="row-main"><strong>{x.title}</strong></span></div></li>)}</ul></Fold></div>}
       <h2>أقسام التطبيق</h2><div className="tiles">{tiles.map(({ icon: I, ...t }) => <button key={t.to} style={{ ['--c' as string]: t.color }} onClick={() => go(t.to)}><I /><b>{t.name}</b></button>)}</div></main>{write && <EntryForm types={[['journal', 'يومية']]} onClose={() => setWrite(false)} />}</>;
 }
@@ -40,6 +39,6 @@ function Nudge({ late, entries, hour, last, write }: { late: Task[]; entries: En
 }
 
 /** الآية من نص المصحف المرفق نفسه، لا مكتوبة باليد. */
-function Verse() { const q = useQuran(), { go } = useApp(), v = q ? takwa(q[64][2][1]) : ''; return <button className="verse" onClick={() => go('spirit-quran')}><span>{v && <><q>{v}</q><small>الطلاق، من الآية {num(2)}</small></>}</span></button>; }
+function Verse() { const q = useQuran(), { go } = useApp(), v = q ? takwa(q[64][2][1]) : ''; return <button className="verse" onClick={() => go('spirit')}><span>{v && <><q>{v}</q><small>الطلاق، من الآية {num(2)}</small></>}</span></button>; }
 /** إضافة في مكانها: اكتب واضغط إدخال. والتفاصيل تُضاف بفتح المهمة. */
 function Quick() { const { today } = useApp(), [t, setT] = useState(''); return <form className="quick" onSubmit={async e => { e.preventDefault(); const title = t.trim(); if (!title) return; setT(''); await add<Task>('tasks', emptyTask({ title, date: today })); }}><input aria-label="مهمة سريعة لليوم" placeholder="أضف مهمة لليوم" enterKeyHint="done" value={t} onChange={e => setT(e.target.value)} /><button className="icon" aria-label="أضف المهمة" disabled={!t.trim()}><Plus /></button></form>; }

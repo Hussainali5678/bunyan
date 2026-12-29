@@ -19,6 +19,12 @@ export async function sealEntry(e: Entry): Promise<Entry> {
   const { locked: _l, enc: _e, encImg: _i, ...p } = e;
   return { ...p, title: '', body: '', answers: {}, image: '', enc: await seal(k, JSON.stringify({ title: e.title, body: e.body, answers: e.answers })), ...(e.image ? { encImg: await seal(k, e.image) } : {}) };
 }
+/** سجل المرابطة محفوظ في الإعدادات بمفاتيح تبدأ بهذا، ويشمله القفل. */
+export const MUR = 'mur'; const isMur = (k: string) => k === MUR || k.startsWith(MUR + ':'); const sealed = (v: unknown): v is { enc: Sealed } => !!(v as { enc?: Sealed } | null)?.enc;
+export async function sealValue(v: unknown): Promise<unknown> { const vs = await vaults(); if (!vs.length || v === null) return v; const k = vs.find(x => keys.has(x.id))?.id; if (!k) throw new Error('السجل مقفل. افتحه بكلمة السر ثم أعد المحاولة.'); return { enc: await seal(k, JSON.stringify(v)) }; }
+/** تعيد undefined إن تعذر الفتح، فلا يُكتب فوق نص مقفل. */
+export async function openValue(v: unknown): Promise<unknown> { if (!sealed(v)) return v; const t = await open(v.enc); return t === null ? undefined : JSON.parse(t); }
+export const murRows = async () => (await db.settings.toArray()).filter(r => isMur(r.key));
 const memo = new Map<string, Entry>();
 export async function openEntry(e: Entry): Promise<Entry> {
   if (!e.enc) return e; const id = e.id + e.enc.iv + (e.encImg?.iv ?? ''), hit = memo.get(id); if (hit && keys.has(e.enc.k)) return { ...e, title: hit.title, body: hit.body, answers: hit.answers, image: hit.image };
@@ -37,6 +43,7 @@ export async function enable(pass: string) {
   await db.settings.put({ key: `vault:${id}`, value: v, u: at });
   const rows = await db.entries.where('type').anyOf(SECRET).toArray();
   for (const r of rows) if (!r.enc) await db.entries.put(await sealEntry({ ...r, updatedAt: Date.now() }));
+  for (const r of await murRows()) if (!sealed(r.value)) await db.settings.put({ key: r.key, value: await sealValue(r.value), u: Date.now() });
   tell();
 }
 export async function unlock(pass: string) {
@@ -46,9 +53,10 @@ export async function unlock(pass: string) {
 }
 export function lock() { keys.clear(); memo.clear(); tell(); }
 export async function disable() {
-  const rows = await db.entries.filter(e => !!e.enc).toArray(), plain = await Promise.all(rows.map(openEntry));
-  if (plain.some(p => p.locked)) throw new Error('بعض النصوص مقفلة بكلمة سر أخرى، فلم يُلغَ القفل.');
+  const rows = await db.entries.filter(e => !!e.enc).toArray(), plain = await Promise.all(rows.map(openEntry)), mur = await Promise.all((await murRows()).filter(r => sealed(r.value)).map(async r => ({ key: r.key, value: await openValue(r.value) })));
+  if (plain.some(p => p.locked) || mur.some(r => r.value === undefined)) throw new Error('بعض النصوص مقفلة بكلمة سر أخرى، فلم يُلغَ القفل.');
   for (const p of plain) { const { enc: _e, encImg: _i, locked: _l, ...r } = p; await db.entries.put({ ...r, updatedAt: Date.now() }); }
+  for (const r of mur) await db.settings.put({ ...r, u: Date.now() });
   for (const v of await vaults()) await db.settings.put({ key: `vault:${v.id}`, value: null, u: Date.now() });
   lock();
 }

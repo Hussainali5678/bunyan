@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, test } from 'vitest';
 import { add, db, exportAll, importAll, remove, wipe, type Goal, type Habit, type Log, type Task } from '../src/db';
 import { addMonth, count, left, week } from '../src/dates';
-import { bricks, curve, emptyTask, goalProgress, habitWeek, hifzNext, match, nearestGoal, nextDate, stepsToTasks, takwa, toggleHabit, toggleTask, trend } from '../src/logic';
+import { bricks, curve, emptyTask, goalProgress, habitWeek, match, nearestGoal, nextDate, stepsToTasks, takwa, toggleHabit, toggleTask, trend } from '../src/logic';
 import quran from '../src/quran.json';
 beforeEach(wipe);
 const T = '2026-12-29';
@@ -35,7 +35,6 @@ test('العادة تتبدل، واللبنات تجمع المنجز وحده'
   const all = async () => bricks(await db.tasks.toArray(), await db.logs.toArray(), [], T, T);
   expect(await all()).toHaveLength(1); await toggleHabit(h, T); expect(await all()).toHaveLength(0);
 });
-test('مراجعة الحفظ', () => { expect(hifzNext({ stage: 0 }, true, T)).toEqual({ stage: 1, last: T, due: '2026-12-31' }); expect(hifzNext({ stage: 4 }, false, T).due).toBe('2026-12-30'); });
 test('نسخ احتياطي واستعادة، والملف التالف لا يمس البيانات', async () => {
   const id = await goal(); const b = JSON.stringify(await exportAll()); await remove('goals', id);
   expect(await importAll(b)).toBe(1); expect(await db.goals.count()).toBe(1);

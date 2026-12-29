@@ -92,12 +92,6 @@ export async function toggleHabit(h: Habit, day: string) {
   if (old) return remove('logs', old.id);
   await add<Log>('logs', { kind: 'habit', refId: h.id, day, minutes: 0, area: h.area, label: h.title });
 }
-export const STAGES = [1, 2, 4, 7, 14, 30];
-/** مراجعة متباعدة بسيطة: الإتقان يباعد الموعد، والتعثر يعيده إلى الغد. */
-export function hifzNext(h: Pick<Hifz, 'stage'>, firm: boolean, today: string) {
-  const stage = firm ? Math.min(h.stage + 1, STAGES.length - 1) : 0;
-  return { stage, last: today, due: addDays(today, STAGES[stage]) };
-}
 export interface Brick { id: string; label: string; area: string; at: number }
 const ENTRY_LABEL: Partial<Record<Entry['type'], string>> = { journal: 'يومية', review: 'مراجعة الأسبوع', soul: 'محاسبة', achievement: 'إنجاز', verse: 'تدبر آية', bag: 'تأمل الحقيبة' };
 /** كل فعل منجز لبنة. لا تُرسم خانة لما لم يُنجز. */
