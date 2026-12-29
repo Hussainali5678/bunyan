@@ -24,5 +24,5 @@ export function Trend() {
       <div className="trend-x" aria-hidden="true"><span>{range === 'year' ? fmtMonth(points[0].key) : fmt(points[0].key)}</span><span>{range === 'year' ? 'هذا الشهر' : 'اليوم'}</span></div>
       <table className="sr"><caption>الإنجاز</caption><tbody>{real.map(p => <tr key={p.key}><th scope="row">{name(p.key)}</th><td>{num(p.n)}</td></tr>)}</tbody></table></>
       : <p className="trend-0">{total ? `خطّك يبدأ حين يكتمل ${range === 'year' ? 'شهران' : 'يومان'} من السجلات.` : 'أنجز مهمة أو عادة، فيبدأ خطّك من هنا.'}</p>}
-    <p className="muted">يعدّ المهام والعادات وجلسات القراءة والتعلّم المنجزة، ولا يعدّ العبادات.</p></section>;
+    <p className="muted">المهام والعادات والتعلّم، دون العبادات.</p></section>;
 }
