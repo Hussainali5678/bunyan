@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronLeft, Settings as Gear, Sprout, X, Check, BookOpenText, NotebookPen, Sparkle, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, Settings as Gear, Sprout, X, Check, NotebookPen, ShieldCheck, CircleDotDashed, type LucideIcon } from 'lucide-react';
 import { patch, type Entry, type Habit, type Hifz, type Log, type Task } from './db';
 import { area } from './content';
 import { count, fmtFull, hijri, num, parse, week } from './dates';
@@ -38,9 +38,9 @@ function Nudge({ late, entries, hour, last, write }: { late: Task[]; entries: En
 }
 
 /** الآية من نص المصحف المرفق نفسه، لا مكتوبة باليد. */
-function Verse() { const q = useQuran(), { go } = useApp(), v = q ? takwa(q[64][2][1]) : ''; return <button className="verse" onClick={() => go('spirit-quran')}><span>{v && <><q>{v}</q><small>الطلاق، من الآية {num(2)}</small></>}</span></button>; }
+function Verse() { const q = useQuran(), v = q ? takwa(q[64][2][1]) : ''; return <div className="verse"><span>{v && <><q>{v}</q><small>الطلاق، من الآية {num(2)}</small></>}</span></div>; }
 /** ما يتكرر كل يوم، على بعد ضغطة واحدة. وعلامة الصح لما كُتب اليوم. */
 function Daily({ write }: { write: () => void }) {
-  const { today, prefs, go } = useApp(), e = useAll<Entry>('entries'), did = (t: Entry['type']) => e.some(x => x.type === t && x.day === today), L: [string, string, LucideIcon, string, () => void, boolean][] = [...(prefs.spirit ? [['bag', 'حقيبة اليوم', Sparkle, '#12a67c', () => go('spirit-bag'), did('bag')], ['quran', 'القرآن', BookOpenText, '#17a9b8', () => go('spirit-quran'), false]] as [string, string, LucideIcon, string, () => void, boolean][] : []), ['journal', 'اكتب يوميتك', NotebookPen, '#8579e0', did('journal') ? () => go('mine-journal') : write, did('journal')]];
+  const { today, prefs, go } = useApp(), e = useAll<Entry>('entries'), did = (t: Entry['type']) => e.some(x => x.type === t && x.day === today), L: [string, string, LucideIcon, string, () => void, boolean][] = [...(prefs.spirit ? [['day', 'مرابطة اليوم', ShieldCheck, '#12a67c', () => go('spirit-day'), false], ['dhikr', 'الذكر', CircleDotDashed, '#17a9b8', () => go('spirit-dhikr'), false]] as [string, string, LucideIcon, string, () => void, boolean][] : []), ['journal', 'اكتب يوميتك', NotebookPen, '#8579e0', did('journal') ? () => go('mine-journal') : write, did('journal')]];
   return <div className="daily" role="group" aria-label="كل يوم">{L.map(([id, n, I, c, f, ok]) => <button key={id} style={{ ['--c' as string]: c }} onClick={f}><i><I /></i><b>{n}</b>{ok && <Check className="ok" aria-label="تم اليوم" />}</button>)}</div>;
 }

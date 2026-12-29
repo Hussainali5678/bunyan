@@ -56,3 +56,4 @@ input:not([type=checkbox],[type=radio],[type=file]),select,textarea{width:100%;m
 .calm{display:flex;align-items:center;gap:10px;color:var(--soft);margin:0 2px 4px}.calm svg{color:var(--acc)}.kinds{margin-bottom:12px;gap:6px}.kinds .chip{padding:4px 14px}@media(max-width:345px){.tabs button{font-size:11px}.kinds .chip{padding:4px 10px}}
 .home .daily{margin:14px 0 0}
 .sheet input.title:focus{box-shadow:none!important;caret-color:var(--acc)}
+.home .verse{text-align:center}
